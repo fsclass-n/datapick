@@ -327,7 +327,7 @@ function PaymentModal({ target, user, config, onClose, onOrdered }) {
                 <input type="radio" name="pay-method" checked={method === 'toss'} onChange={() => setMethod('toss')} disabled={!config.toss_enabled} />
                 <FontAwesomeIcon icon={faCreditCard} className="text-brand-600" />
                 <span className="font-semibold">토스페이먼츠 카드결제</span>
-                {!config.toss_enabled && <span className="ml-auto text-xs text-slate-400">테스트 키 미등록</span>}
+                {!config.toss_enabled && <span className="ml-auto text-xs text-slate-400">{config.toss_note || '테스트 키 미등록'}</span>}
               </label>
               <label className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-sm transition ${method === 'bank' ? 'border-brand-500 bg-brand-50' : 'border-slate-200'}`}>
                 <input type="radio" name="pay-method" checked={method === 'bank'} onChange={() => setMethod('bank')} />

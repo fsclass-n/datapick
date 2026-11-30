@@ -106,7 +106,7 @@ def test_toss_order_disabled_without_keys(client):
 
 def test_toss_confirm_applies_plan(client, monkeypatch):
     headers = _register(client, "tossconfirm@example.com")
-    monkeypatch.setattr(billing_router.settings, "toss_client_key", "test_ck")
+    monkeypatch.setattr(billing_router.settings, "toss_client_key", "test_ck_demo")
     monkeypatch.setattr(billing_router.settings, "toss_secret_key", "test_sk")
     order = client.post("/api/billing/orders", headers=headers, json={"plan": "pro", "method": "toss"}).json()
 

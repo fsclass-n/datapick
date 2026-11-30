@@ -61,12 +61,20 @@ def usage(user: User = Depends(get_current_user), db: Session = Depends(get_db))
     return billing.usage_info(db, user)
 
 
+def _toss_client_key_valid(key: str) -> bool:
+    """v1 결제창은 API 개별연동 클라이언트 키(test_ck_/ck_)만 쓴다 — 결제위젯 키(test_gck_)와 다르다."""
+    return key.startswith("test_ck_") or key.startswith("ck_")
+
+
 @router.get("/payment-config")
 def payment_config():
     """프런트 결제창 설정 — 클라이언트 키는 공개값, 시크릿은 내보내지 않는다."""
+    keys = bool(settings.toss_client_key and settings.toss_secret_key)
+    valid = keys and _toss_client_key_valid(settings.toss_client_key)
     return {
-        "toss_enabled": bool(settings.toss_client_key and settings.toss_secret_key),
+        "toss_enabled": keys and valid,
         "toss_client_key": settings.toss_client_key or None,
+        "toss_note": None if not keys or valid else "TOSS_CLIENT_KEY 가 결제위젯 키(gck_) 입니다. API 개별연동 클라이언트 키(ck_)를 등록하세요.",
         "bank_account": settings.bank_account,
     }
 
@@ -86,6 +94,11 @@ def create_order(body: OrderIn, user: User = Depends(get_current_user), db: Sess
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "지원하지 않는 결제 수단입니다.")
     if body.method == "toss" and not (settings.toss_client_key and settings.toss_secret_key):
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "토스페이먼츠 키가 설정되지 않았습니다.")
+    if body.method == "toss" and not _toss_client_key_valid(settings.toss_client_key):
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "토스페이먼츠 API 개별연동 클라이언트 키(test_ck_)가 필요합니다. 결제위젯 키(test_gck_)는 지원하지 않습니다.",
+        )
     if body.method == "bank" and not body.depositor_name:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "입금자명을 입력해 주세요.")
 
