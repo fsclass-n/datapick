@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faArrowsRotate, faBrain, faCircleExclamation, faFileExcel, faKeyboard, faRobot, faUsers } from '@fortawesome/free-solid-svg-icons'
+import { faArrowsRotate, faBrain, faCircleCheck, faCircleExclamation, faFileExcel, faKeyboard, faMoneyBillTransfer, faRobot, faUsers, faXmark } from '@fortawesome/free-solid-svg-icons'
 import {
   Bar,
   BarChart,
@@ -19,8 +19,8 @@ import {
 } from 'recharts'
 import { api } from '../../api/client'
 import { useToast } from '../../context/ToastContext'
-import { EmptyState, LoadingBlock, PageHeader, Spinner, StatCard } from '../../components/ui'
-import { PROVIDER_LABELS, SOURCE_LABELS, dateTime } from '../../utils/format'
+import { Badge, EmptyState, LoadingBlock, PageHeader, Spinner, StatCard } from '../../components/ui'
+import { PROVIDER_LABELS, SOURCE_LABELS, dateTime, won } from '../../utils/format'
 
 const COLORS = ['#284578', '#10b981', '#e9a23b', '#f43f5e', '#0ea5e9']
 const tooltipStyle = { borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 13 }
@@ -73,12 +73,16 @@ function Donut({ title, data, labels }) {
 export default function AdminMonitoring() {
   const toast = useToast()
   const [stats, setStats] = useState(null)
+  const [payments, setPayments] = useState([])
   const [loading, setLoading] = useState(false)
 
   const load = useCallback(
     () =>
-      api('/api/admin/stats?days=14')
-        .then(setStats)
+      Promise.all([api('/api/admin/stats?days=14'), api('/api/admin/payments')])
+        .then(([s, p]) => {
+          setStats(s)
+          setPayments(p)
+        })
         .catch((err) => toast(err.message, 'error')),
     [toast],
   )
@@ -162,6 +166,8 @@ export default function AdminMonitoring() {
         <Donut title="회원 가입 경로" data={users.by_provider} labels={PROVIDER_LABELS} />
       </div>
 
+      <PaymentOrders payments={payments} onChanged={load} />
+
       <section className="card mt-6 overflow-hidden">
         <h2 className="border-b border-slate-100 px-5 py-4 text-base font-semibold">최근 파싱 실패</h2>
         {stats.recent_failures.length ? (
@@ -182,5 +188,77 @@ export default function AdminMonitoring() {
         )}
       </section>
     </>
+  )
+}
+
+
+const PAY_STATUS = {
+  pending: { label: '입금 대기', tone: 'amber' },
+  paid: { label: '결제 완료', tone: 'brand' },
+  canceled: { label: '취소됨', tone: 'slate' },
+  rejected: { label: '거절됨', tone: 'rose' },
+  failed: { label: '실패', tone: 'rose' },
+}
+const METHOD_LABEL = { toss: '토스페이먼츠', bank: '무통장입금' }
+
+function PaymentOrders({ payments, onChanged }) {
+  const toast = useToast()
+  const [busy, setBusy] = useState(null)
+  const pending = payments.filter((p) => p.status === 'pending')
+  const recent = payments.filter((p) => p.status !== 'pending').slice(0, 10)
+
+  async function act(payment, action) {
+    if (action === 'reject' && !window.confirm(`${payment.user_email} 의 입금 신청을 거절할까요?`)) return
+    setBusy(`${action}:${payment.id}`)
+    try {
+      await api(`/api/admin/payments/${payment.id}/${action}`, { method: 'POST', body: action === 'reject' ? { reason: '입금 내역을 확인할 수 없습니다.' } : {} })
+      toast(action === 'confirm' ? '입금을 확인하고 요금제를 적용했습니다.' : '입금 신청을 거절했습니다.', 'success')
+      onChanged()
+    } catch (err) {
+      toast(err.message, 'error')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const Row = ({ p, actions }) => (
+    <li className="flex flex-wrap items-center gap-3 px-5 py-3.5">
+      <Badge tone={PAY_STATUS[p.status]?.tone}>{PAY_STATUS[p.status]?.label || p.status}</Badge>
+      <span className="text-sm font-semibold text-slate-800">{p.plan.toUpperCase()}</span>
+      <span className="text-sm text-slate-600">{won(p.amount)}</span>
+      <span className="text-xs text-slate-500">
+        {METHOD_LABEL[p.method] || p.method}{p.depositor_name ? ` · 입금자 ${p.depositor_name}` : ''}
+      </span>
+      <span className="text-xs text-slate-400">{p.user_email} · {p.order_id} · {dateTime(p.created_at)}</span>
+      {actions && (
+        <span className="ml-auto flex gap-1.5">
+          <button className="btn-primary px-3 py-1 text-xs" disabled={busy} onClick={() => act(p, 'confirm')}>
+            {busy === `confirm:${p.id}` ? <Spinner /> : <><FontAwesomeIcon icon={faCircleCheck} /> 입금 확인</>}
+          </button>
+          <button className="btn-ghost px-2 py-1 text-xs text-rose-600" disabled={busy} onClick={() => act(p, 'reject')}>
+            <FontAwesomeIcon icon={faXmark} /> 거절
+          </button>
+        </span>
+      )}
+    </li>
+  )
+
+  return (
+    <section className="card mt-6 overflow-hidden">
+      <h2 className="flex items-center gap-2 border-b border-slate-100 px-5 py-4 text-base font-semibold">
+        <FontAwesomeIcon icon={faMoneyBillTransfer} className="text-gold-500" /> 결제 주문
+        {pending.length > 0 && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-600">입금 대기 {pending.length}건</span>}
+      </h2>
+      {pending.length || recent.length ? (
+        <>
+          <ul className="divide-y divide-slate-100">
+            {pending.map((p) => <Row key={p.id} p={p} actions />)}
+            {recent.map((p) => <Row key={p.id} p={p} />)}
+          </ul>
+        </>
+      ) : (
+        <EmptyState icon={faMoneyBillTransfer} title="결제 주문이 없습니다" />
+      )}
+    </section>
   )
 }

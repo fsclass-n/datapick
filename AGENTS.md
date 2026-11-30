@@ -103,7 +103,7 @@
 
 ## 상용화 구조 (2026-11-27)
 - 요금제: `users.plan`(free/pro/business) + `services/billing.py`(월 문서 한도, 402 차단). 기존 DB 는 `database.migrate()` 가 기동 시 ALTER TABLE 로 컬럼 추가
-- 결제: `POST /api/billing/subscribe` 는 게이트웨이 없는 인앱 스텁 — 실제 결제 연동 시 이 지점을 교체
+- 결제: `payments` 테이블 + 주문-승인 구조. 토스페이먼츠(테스트 키 env TOSS_CLIENT_KEY/SECRET_KEY, v1 SDK → /orders/confirm-toss 승인) + 무통장입금(입금자명 주문 → 관리자 `/api/admin/payments` 확인/거절). 대기 주문은 새 주문 시 자동 취소
 - 고객사 ERP: `erp_connections` 테이블(계정별 ERP 주소·로그인 자격증명, 비밀번호는 Fernet 암호화 — `services/crypto.py`, SECRET_KEY 기반). Pro 이상만 저장 가능. 문서 소유자 연결이 있으면 `rpa/erp.config_for_connection()` → 인라인 자격증명(username_value/password_value)으로 입력
 - external_erp 화면은 가상 고객사 "(주)한빛물산"의 "BizCube ERP" 컨셉(셀렉터·API 는 데모와 동일)
 - 프런트 `/billing`: 요금제 카드 + 사용량 게이지 + ERP 연결 폼·연결 테스트

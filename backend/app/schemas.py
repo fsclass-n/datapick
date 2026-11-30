@@ -115,3 +115,18 @@ class ErpConnectionOut(BaseModel):
     has_password: bool
     fields: dict | None = None
     updated_at: UtcDatetime
+
+
+class PaymentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    order_id: str
+    plan: str
+    amount: int
+    method: str
+    status: str
+    depositor_name: str | None = None
+    fail_reason: str | None = None
+    created_at: UtcDatetime
+    updated_at: UtcDatetime | None = None

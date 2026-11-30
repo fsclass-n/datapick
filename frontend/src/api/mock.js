@@ -157,6 +157,8 @@ function runParse(doc, text) {
 const SAMPLE_BY_TYPE = (name) =>
   `${VENDORS[name.length % VENDORS.length]}\n사업자번호: 214-86-${String(10000 + name.length * 997).slice(0, 5)}\n${new Date().toISOString().slice(0, 10)}\n부가세: 2,000\n합계: 22,000원\n결제수단: 신용카드`
 
+const newOrderId = () => `DP-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.random().toString(16).slice(2, 6).toUpperCase()}-MOCK`
+
 const rate = (ok, total) => (total ? Math.round((ok / total) * 1000) / 10 : 0)
 const count = (arr, key) => arr.reduce((acc, x) => ({ ...acc, [x[key]]: (acc[x[key]] || 0) + 1 }), {})
 const dayLabel = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' }).slice(5)
@@ -236,6 +238,16 @@ export async function mockRequest(path, { method, body, token }) {
   }
 
   const user = currentUser(db, token)
+  db.payments ||= []
+
+  // 주문번호는 숫자가 아니라 :id 패턴에 걸리지 않으므로 접두어로 처리
+  if (route.startsWith('POST /api/billing/orders/') && pathname.endsWith('/cancel')) {
+    const order = db.payments.find((o) => o.order_id === pathname.split('/')[4] && o.user_id === user.id)
+    if (!order) fail(404, '주문을 찾을 수 없습니다.')
+    if (order.status !== 'pending') fail(400, '대기 중인 주문만 취소할 수 있습니다.')
+    order.status = 'canceled'
+    return done(order)
+  }
   if (user.role === 'test_admin' && method !== 'GET') {
     fail(403, '테스트 관리자 계정은 읽기 전용입니다. 데이터 생성·수정·삭제는 운영 관리자만 할 수 있습니다.')
   }
@@ -283,16 +295,28 @@ export async function mockRequest(path, { method, body, token }) {
       db.jobs = db.jobs.filter((j) => !docIds.includes(j.document_id))
       db.analyses = (db.analyses || []).filter((a) => a.user_id !== user.id)
       db.erp_connections = (db.erp_connections || []).filter((c) => c.user_id !== user.id)
+      db.payments = db.payments.filter((o) => o.user_id !== user.id)
       return done(null)
     }
     case 'GET /api/billing/plans':
       return { plans: Object.entries(PLANS).map(([id, plan]) => ({ id, ...plan })) }
     case 'GET /api/billing/usage':
       return usageOf(db, user)
-    case 'POST /api/billing/subscribe': {
-      if (!PLANS[body.plan]) fail(400, '알 수 없는 요금제입니다.')
-      user.plan = body.plan
-      return done(usageOf(db, user))
+    case 'GET /api/billing/payment-config':
+      return { toss_enabled: false, toss_client_key: null, bank_account: '국민은행 123456-01-234567 예금주 (주)데이터픽' }
+    case 'GET /api/billing/orders':
+      return (db.payments || []).filter((o) => o.user_id === user.id).sort((a, b) => b.id - a.id).slice(0, 50)
+    case 'POST /api/billing/orders': {
+      if (!PLANS[body.plan] || body.plan === 'free') fail(400, '유료 요금제만 주문할 수 있습니다.')
+      if (!['toss', 'bank'].includes(body.method)) fail(400, '지원하지 않는 결제 수단입니다.')
+      if (body.method === 'toss') fail(503, '목업 모드에서는 토스페이먼츠를 사용할 수 없습니다. 무통장입금을 선택하세요.')
+      if (!body.depositor_name) fail(422, '입금자명을 입력해 주세요.')
+      db.payments ||= []
+      db.seq.payment ||= 1
+      db.payments.filter((o) => o.user_id === user.id && o.status === 'pending').forEach((o) => { o.status = 'canceled' })
+      const order = { id: db.seq.payment++, user_id: user.id, order_id: newOrderId(), plan: body.plan, amount: PLANS[body.plan].price, method: body.method, status: 'pending', depositor_name: body.depositor_name, fail_reason: null, created_at: now(), updated_at: now() }
+      db.payments.push(order)
+      return done(order)
     }
     case 'POST /api/billing/cancel': {
       user.plan = 'free'
@@ -319,6 +343,7 @@ export async function mockRequest(path, { method, body, token }) {
     }
     case 'DELETE /api/erp/connection': {
       db.erp_connections = (db.erp_connections || []).filter((c) => c.user_id !== user.id)
+      db.payments = db.payments.filter((o) => o.user_id !== user.id)
       return done(null)
     }
     case 'POST /api/erp/connection/test': {
@@ -415,7 +440,31 @@ export async function mockRequest(path, { method, body, token }) {
       db.jobs = db.jobs.filter((j) => !docIds.includes(j.document_id))
       db.analyses = (db.analyses || []).filter((a) => a.user_id !== target.id)
       db.erp_connections = (db.erp_connections || []).filter((c) => c.user_id !== target.id)
+      db.payments = db.payments.filter((o) => o.user_id !== target.id)
       return done(null)
+    }
+    case 'GET /api/admin/payments': {
+      const st = params.get('status_filter')
+      return db.payments
+        .filter((o) => !st || o.status === st)
+        .sort((a, b) => b.id - a.id)
+        .map((o) => ({ ...o, user_email: db.users.find((u) => u.id === o.user_id)?.email }))
+    }
+    case 'POST /api/admin/payments/:id/confirm': {
+      const order = db.payments.find((o) => o.id === id)
+      if (!order) fail(404, '주문을 찾을 수 없습니다.')
+      if (order.status !== 'pending') fail(400, '대기 중인 주문만 확인할 수 있습니다.')
+      order.status = 'paid'
+      db.users.find((u) => u.id === order.user_id).plan = order.plan
+      return done(order)
+    }
+    case 'POST /api/admin/payments/:id/reject': {
+      const order = db.payments.find((o) => o.id === id)
+      if (!order) fail(404, '주문을 찾을 수 없습니다.')
+      if (order.status !== 'pending') fail(400, '대기 중인 주문만 거절할 수 있습니다.')
+      order.status = 'rejected'
+      order.fail_reason = body?.reason || '입금 내역을 확인할 수 없습니다.'
+      return done(order)
     }
     case 'GET /api/admin/stats':
       return computeStats(db)

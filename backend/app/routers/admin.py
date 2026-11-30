@@ -1,11 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..deps import ADMIN_ROLES, require_admin
-from ..models import Document, User
-from ..schemas import RoleIn, UserOut
+from ..models import Document, Payment, User
+from ..schemas import PaymentOut, RoleIn, UserOut
 from ..services import account, stats
 from ..test_accounts import TEST_ACCOUNT_EMAILS
 
@@ -58,3 +59,55 @@ def expel_user(user_id: int, admin: User = Depends(require_admin), db: Session =
 @router.get("/stats")
 def admin_stats(days: int = 14, db: Session = Depends(get_db)):
     return stats.compute(db, days=max(1, min(days, 90)))
+
+
+class RejectIn(BaseModel):
+    reason: str = ""
+
+
+def _payment_or_404(db: Session, payment_id: int) -> Payment:
+    payment = db.get(Payment, payment_id)
+    if not payment:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "주문을 찾을 수 없습니다.")
+    return payment
+
+
+@router.get("/payments")
+def list_payments(status_filter: str = "", db: Session = Depends(get_db)):
+    """결제 주문 목록 — 무통장입금 대기 건 확인용."""
+    query = (
+        select(Payment, User.email)
+        .join(User, User.id == Payment.user_id)
+        .order_by(Payment.id.desc())
+        .limit(200)
+    )
+    if status_filter:
+        query = query.where(Payment.status == status_filter)
+    return [
+        {**PaymentOut.model_validate(p).model_dump(mode="json"), "user_email": email}
+        for p, email in db.execute(query).all()
+    ]
+
+
+@router.post("/payments/{payment_id}/confirm", response_model=PaymentOut)
+def confirm_payment(payment_id: int, db: Session = Depends(get_db)):
+    """무통장입금 확인 — 입금 확인 버튼이 대상 요금제를 활성화한다."""
+    payment = _payment_or_404(db, payment_id)
+    if payment.status != "pending":
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "대기 중인 주문만 확인할 수 있습니다.")
+    user = db.get(User, payment.user_id)
+    payment.status = "paid"
+    user.plan = payment.plan
+    db.commit()
+    return payment
+
+
+@router.post("/payments/{payment_id}/reject", response_model=PaymentOut)
+def reject_payment(payment_id: int, body: RejectIn, db: Session = Depends(get_db)):
+    payment = _payment_or_404(db, payment_id)
+    if payment.status != "pending":
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "대기 중인 주문만 거절할 수 있습니다.")
+    payment.status = "rejected"
+    payment.fail_reason = body.reason or "입금 내역을 확인할 수 없습니다."
+    db.commit()
+    return payment

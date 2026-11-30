@@ -28,6 +28,7 @@ class User(Base):
     documents: Mapped[list["Document"]] = relationship(back_populates="owner", cascade="all, delete-orphan")
     analyses: Mapped[list["Analysis"]] = relationship(cascade="all, delete-orphan")
     erp_connection: Mapped["ErpConnection | None"] = relationship(cascade="all, delete-orphan")
+    payments: Mapped[list["Payment"]] = relationship(cascade="all, delete-orphan")
 
 
 class Document(Base):
@@ -96,5 +97,24 @@ class ErpConnection(Base):
     username: Mapped[str] = mapped_column(String(255))
     password_enc: Mapped[str] = mapped_column(Text)
     fields_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class Payment(Base):
+    """요금제 결제 주문 — 토스페이먼츠 카드결제 또는 무통장입금(관리자 입금 확인)."""
+
+    __tablename__ = "payments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    order_id: Mapped[str] = mapped_column(String(40), unique=True, index=True)
+    plan: Mapped[str] = mapped_column(String(20))
+    amount: Mapped[int] = mapped_column(Integer)
+    method: Mapped[str] = mapped_column(String(10))  # toss | bank
+    status: Mapped[str] = mapped_column(String(12), default="pending")  # pending|paid|canceled|rejected|failed
+    depositor_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    payment_key: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    fail_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

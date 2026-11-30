@@ -35,6 +35,11 @@ class Settings:
     backend_url = os.getenv("BACKEND_URL", "http://localhost:8000").rstrip("/")
     cors_origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5173,https://datapick.onrender.com").split(",") if o.strip()]
 
+    # 결제 — 토스페이먼츠(테스트 키) + 무통장입금 안내 계좌
+    toss_client_key = os.getenv("TOSS_CLIENT_KEY", "")
+    toss_secret_key = os.getenv("TOSS_SECRET_KEY", "")
+    bank_account = os.getenv("BANK_ACCOUNT_INFO", "국민은행 123456-01-234567 예금주 (주)데이터픽")
+
     gemini_api_key = os.getenv("GEMINI_API_KEY", "")
     gemini_model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
     gemini_fallback_model = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-2.5-flash-lite")
