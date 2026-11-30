@@ -72,6 +72,10 @@ for module in (auth, admin, documents, erp_demo, tools, billing, erp_connection)
     app.include_router(module.router)
 
 
+# UptimeRobot 등 외부 감시 도구는 HEAD로 확인하는 경우가 많아 GET/HEAD를 모두 허용한다. /health·/healthz·/api/health는 같은 응답의 별칭
+@app.api_route("/healthz", methods=["GET", "HEAD"], include_in_schema=False)
+@app.api_route("/health", methods=["GET", "HEAD"], include_in_schema=False)
+@app.head("/api/health", include_in_schema=False)
 @app.get("/api/health")
 def health():
     return {"status": "ok", "env": settings.app_env, "parser": "gemini" if settings.gemini_api_key else "rules"}

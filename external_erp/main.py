@@ -66,6 +66,15 @@ def list_vouchers(request: Request):
     return VOUCHERS[-50:]
 
 
+@app.post("/api/vouchers/reset")
+def reset_vouchers(request: Request):
+    global _sequence
+    _require(request)
+    VOUCHERS.clear()
+    _sequence = count(1)
+    return {"cleared": True}
+
+
 FAVICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
 <rect width="64" height="64" rx="14" fill="#0d2240"/>
 <path d="M32 13 51 24 32 35 13 24Z" fill="#7db2ff"/>
@@ -234,6 +243,7 @@ form.reg button#submit:hover{background:#1d5fbf}
     <button type="button">조회</button><button type="button">신규</button>
     <button type="button">인쇄</button><button type="button">엑셀다운</button>
     <span class="sp"></span><span class="meta">기준회계기간: 2026 회계연도 · 통화 KRW</span>
+    <button type="button" id="reset" style="color:#c0292b;border-color:#e0b8b8;margin-left:8px">초기화</button>
    </div>
    <div class="grid">
     <div style="overflow:auto">
@@ -300,6 +310,13 @@ document.getElementById('voucher').addEventListener('submit', async (e) => {
   out.dataset.status = res.ok ? 'ok' : 'error';
   if (res.ok) { out.dataset.voucher = data.voucher_no; out.textContent = '저장 완료 · 전표번호 ' + data.voucher_no; loadList(true); }
   else { out.textContent = '저장 실패: ' + JSON.stringify(data.detail); }
+});
+document.getElementById('reset').addEventListener('click', async () => {
+  if (!confirm('입력된 전표를 모두 삭제하고 전표번호를 초기화할까요?')) return;
+  const res = await fetch('/api/vouchers/reset', {method: 'POST'});
+  if (res.status === 401) { location.href = '/login'; return; }
+  known.clear();
+  loadList(false);
 });
 setInterval(() => { document.getElementById('clock').textContent = new Date().toLocaleString('ko-KR'); }, 1000);
 loadList(false);
