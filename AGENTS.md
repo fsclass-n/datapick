@@ -107,3 +107,7 @@
 - 고객사 ERP: `erp_connections` 테이블(계정별 ERP 주소·로그인 자격증명, 비밀번호는 Fernet 암호화 — `services/crypto.py`, SECRET_KEY 기반). Pro 이상만 저장 가능. 문서 소유자 연결이 있으면 `rpa/erp.config_for_connection()` → 인라인 자격증명(username_value/password_value)으로 입력
 - external_erp 화면은 가상 고객사 "(주)한빛물산"의 "BizCube ERP" 컨셉(셀렉터·API 는 데모와 동일)
 - 프런트 `/billing`: 요금제 카드 + 사용량 게이지 + ERP 연결 폼·연결 테스트
+
+## 온라인 발표 화면 (2026-12-01)
+- GitHub Pages `present.html` 이 `assets/slides/*.jpg` + `slides.js`(제목·노트)로 PPTX 를 온라인 발표한다. 히어로 등 '온라인 발표 보기' 3곳이 이 페이지로 연결
+- PPTX 수정 후 `.venv/Scripts/python docs/scripts/export_present_assets.py` 로 재생성(PowerPoint COM · ffmpeg 필요). slides.js 는 직접 수정하지 말 것
