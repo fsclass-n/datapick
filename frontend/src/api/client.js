@@ -1,6 +1,8 @@
 import { mockRequest } from './mock'
 
-export const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+// 'same-origin' 이면 빌드에 도메인을 박지 않고 접속한 출처를 그대로 쓴다 — 같은 빌드를 GCP · EC2 등 어떤 도메인에나 배포 가능 (VITE_API_URL 이 비어 있으면 Mock 모드)
+const envApiUrl = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+export const API_URL = envApiUrl === 'same-origin' ? window.location.origin : envApiUrl
 export const IS_MOCK = !API_URL
 const TOKEN_KEY = 'dq_token'
 

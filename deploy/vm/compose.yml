@@ -1,0 +1,33 @@
+# GCP/EC2 단일 VM 통합 운영 스택: Caddy(TLS) → 프런트(정적) + 백엔드(API)
+# 이미지는 GitHub Actions 가 빌드해 GHCR 에 푸시 — VM 에서는 빌드하지 않는다(1GB RAM).
+# 비밀 값·도메인은 같은 디렉터리의 .env (git 비추적) 로 주입.
+services:
+  backend:
+    image: ${BACKEND_IMAGE:-ghcr.io/fsclass-n/datapick-backend:latest}
+    env_file: .env
+    volumes:
+      - backend_storage:/app/storage
+    shm_size: 256m        # Chromium 용 /dev/shm — docker 기본 64MB 는 부족해 브라우저가 죽는다
+    restart: unless-stopped
+
+  frontend:
+    image: ${FRONTEND_IMAGE:-ghcr.io/fsclass-n/datapick-frontend:latest}
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?require .env DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  backend_storage:
+  caddy_data:
+  caddy_config:

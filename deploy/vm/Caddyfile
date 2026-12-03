@@ -1,0 +1,16 @@
+# {$DOMAIN} 은 compose 의 DOMAIN 환경 변수로 치환 (예: datapick-gcp.duckdns.org)
+# Caddy 가 Let's Encrypt 인증서를 자동 발급·갱신한다.
+{$DOMAIN} {
+	encode zstd gzip
+
+	# 백엔드 경로 — 프런트 정적 파일과 이름이 겹치지 않는 prefix 들
+	@backend path /api/* /erp-demo* /health /healthz /docs /openapi.json /redoc
+	handle @backend {
+		reverse_proxy backend:8000
+	}
+
+	# 나머지는 프런트(nginx 정적 서빙, SPA fallback 은 이미지 안 nginx 가 처리)
+	handle {
+		reverse_proxy frontend:80
+	}
+}
