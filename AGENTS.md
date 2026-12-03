@@ -111,3 +111,10 @@
 ## 온라인 발표 화면 (2026-12-01)
 - GitHub Pages `present.html` 이 `assets/slides/*.jpg` + `slides.js`(제목·노트)로 PPTX 를 온라인 발표한다. 히어로 등 '온라인 발표 보기' 3곳이 이 페이지로 연결
 - PPTX 수정 후 `.venv/Scripts/python docs/scripts/export_present_assets.py` 로 재생성(PowerPoint COM · ffmpeg 필요). slides.js 는 직접 수정하지 말 것
+
+## VM 통합 배포 (2026-12-03, GCP/EC2)
+- 구조: VM 1대에 Caddy(TLS) → 프런트 정적 + 백엔드 API 통합. `deploy/vm/` 의 compose.yml · Caddyfile · setup-vm.sh(1회 부트스트랩) · deploy.sh
+- 프런트 `VITE_API_URL=same-origin` 빌드 — 같은 이미지가 어느 도메인에서나 동작. VM 에서는 빌드하지 않고 GHCR 이미지 pull
+- CI/CD: push → 테스트 → GHCR 이미지 빌드 → SSH(deploy 계정) 로 각 VM 에 배포. Secrets: GCP_VM_HOST · EC2_VM_HOST · VM_SSH_PRIVATE_KEY
+- VM 의 .env(git 비추적)에 호스트별 DOMAIN/BACKEND_URL 과 ERP_CONFIG=rpa/erp_target.example.json · ERP_USERNAME · ERP_PASSWORD 필요 — ERP_URL 만으로는 외부 ERP 로그인이 안 됨
+- 최초 세팅: zram-config 설치 후 `systemctl start zram-config` 1회 필요, pem/메타데이터로 deploy 계정 부트스트랩
