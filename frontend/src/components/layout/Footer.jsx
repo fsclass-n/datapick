@@ -17,7 +17,7 @@ const COLUMNS = [
   {
     title: '리소스',
     links: [
-      { label: '이용 가이드', href: `${REPO}#readme` },
+      { label: '활용 가이드', to: '/tutorial' },
       ...(IS_MOCK ? [] : [{ label: 'API 문서', href: `${API_URL}/docs` }, { label: '데모 ERP 화면', href: `${API_URL}/erp-demo` }]),
       { label: '소스 코드', href: REPO },
     ],

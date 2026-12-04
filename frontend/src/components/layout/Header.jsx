@@ -8,6 +8,7 @@ import {
   faChevronDown,
   faCircleQuestion,
   faGaugeHigh,
+  faGraduationCap,
   faRoute,
   faShieldHalved,
   faTableCellsLarge,
@@ -21,6 +22,7 @@ import { Badge } from '../ui'
 import Logo from './Logo'
 
 const MARKETING_NAV = [
+  { to: '/tutorial', label: '활용 가이드', icon: faGraduationCap },
   { to: '/#tools', label: '서비스', icon: faTableCellsLarge },
   { to: '/#how', label: '작동 방식', icon: faRoute },
   { to: '/#security', label: '보안 · 권한', icon: faShieldHalved },

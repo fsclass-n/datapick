@@ -10,6 +10,7 @@ import Home from './pages/Home'
 import Login from './pages/Login'
 
 const Billing = lazy(() => import('./pages/Billing'))
+const Tutorial = lazy(() => import('./pages/Tutorial'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Documents = lazy(() => import('./pages/Documents'))
 const QuoteCompare = lazy(() => import('./pages/tools/QuoteCompare'))
@@ -93,6 +94,7 @@ export default function App() {
         <Route index element={<Home />} />
         <Route element={<PageContainer />}>
           <Route path="/login" element={<Login />} />
+          <Route path="/tutorial" element={<Tutorial />} />
           <Route path="/admin/login" element={<AdminLogin />} />
           <Route path="/oauth/callback" element={<OAuthCallback />} />
           <Route path="/terms" element={<Terms />} />
