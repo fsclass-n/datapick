@@ -144,7 +144,7 @@ jobs:
 
   deploy-gcp:
     needs: vm-images
-    if: needs.vm-images.result == 'success'
+    if: always() && needs.vm-images.result == 'success'
     runs-on: ubuntu-latest
     env:
       VM_HOST: ${{ secrets.GCP_VM_HOST }}
@@ -175,7 +175,7 @@ jobs:
 
   deploy-ec2:
     needs: vm-images
-    if: needs.vm-images.result == 'success'
+    if: always() && needs.vm-images.result == 'success'
     runs-on: ubuntu-latest
     env:
       VM_HOST: ${{ secrets.EC2_VM_HOST }}
