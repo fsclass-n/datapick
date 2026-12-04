@@ -118,3 +118,5 @@
 - CI/CD: push → 테스트 → GHCR 이미지 빌드 → SSH(deploy 계정) 로 각 VM 에 배포. Secrets: GCP_VM_HOST · EC2_VM_HOST · VM_SSH_PRIVATE_KEY
 - VM 의 .env(git 비추적)에 호스트별 DOMAIN/BACKEND_URL 과 ERP_CONFIG=rpa/erp_target.example.json · ERP_USERNAME · ERP_PASSWORD 필요 — ERP_URL 만으로는 외부 ERP 로그인이 안 됨
 - 최초 세팅: zram-config 설치 후 `systemctl start zram-config` 1회 필요, pem/메타데이터로 deploy 계정 부트스트랩
+- 1GB 메모리 제약: Chromium 실행당 ~350MB — **RPA 동시 실행 금지(한 번에 한 명)**, 시연 시 안내 필요. 메모리는 과금과 무관(고정 사양), 송신은 월 1GB 미만 실측으로 무료 한도 200GB에 대해 여유
+- VM 재생성 시 호스트 키 변경 + 메타데이터 키 소실 → 재주입 후 setup-vm.sh → deploy.sh 순서로 복구. VM 에서 직접 고친 .env 설정은 PC 의 원본(vm-env-gcp/ec2)에도 반영할 것 (ERP_CONFIG 누락 사고 경험)
