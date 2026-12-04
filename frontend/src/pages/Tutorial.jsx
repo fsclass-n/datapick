@@ -36,7 +36,7 @@ const QUICK_STEPS = [
     image: '/images/tutorial/documents.webp',
     alt: '문서 자동 입력 화면 — 업로드와 추출 결과 검수',
     title: '영수증 · 청구 메일 업로드',
-    body: '문서 자동 입력 페이지에서 파일을 끌어다 놓거나 클릭해서 선택합니다. PDF 영수증, 사진(JPG/PNG), 청구 메일(EML/HTML), TXT까지 최대 10MB 파일을 올릴 수 있습니다.',
+    body: '문서 자동 입력 페이지에서 파일을 끌어다 놓거나 클릭해서 선택합니다. PDF 영수증, 사진(JPG/PNG), 청구 메일(EML/HTML), TXT까지 파일 1개당 최대 10MB를 올릴 수 있습니다.',
     points: ['드래그 앤 드롭 또는 클릭으로 업로드', 'PDF · JPG · PNG · EML · HTML · TXT 지원', '메일 본문을 직접 붙여넣을 수도 있습니다'],
   },
   {

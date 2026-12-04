@@ -130,7 +130,7 @@ function Intake({ onCreated }) {
             {busy ? <Spinner /> : <FontAwesomeIcon icon={faCloudArrowUp} />}
           </span>
           <p className="font-heading font-semibold text-slate-800">{busy ? 'AI가 문서를 해석하고 있습니다…' : '파일을 끌어다 놓거나 클릭해서 선택'}</p>
-          <p className="mt-1 text-sm text-slate-500">PDF 영수증 · 이미지(JPG/PNG) · EML/HTML 메일 · TXT, 최대 10MB</p>
+          <p className="mt-1 text-sm text-slate-500">PDF 영수증 · 이미지(JPG/PNG) · EML/HTML 메일 · TXT, 파일 1개당 최대 10MB</p>
           <input
             ref={inputRef}
             type="file"
